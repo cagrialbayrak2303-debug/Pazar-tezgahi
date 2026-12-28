@@ -198,7 +198,8 @@ body.bitti .ogret,body.bitti .tir{visibility:hidden}
 <script>
 // Açılışta bir şey ters giderse ekran boş kalmasın: hatanın kendisi yazılır.
 window.__hata = function(m){ var y = document.getElementById('yukleme'); if(!y) return; y.classList.add('hata'); y.classList.remove('git'); document.getElementById('yukMetin').textContent = 'Oyun açılamadı. Bu yazının ekran görüntüsünü gönder:\n' + m; };
-window.__ilerle = function(n){ var c = document.getElementById('yukCubuk'); if(c) c.style.width = Math.round(n / 5 * 92) + '%'; };
+window.__yukBas = Date.now();
+window.__ilerle = function(n){ var c = document.getElementById('yukCubuk'); if(c) c.style.width = Math.round(n / 5 * 70) + '%'; };
 window.addEventListener('error', function(e){ var t = e.target; if(t && t.tagName === 'SCRIPT') __hata('Dosya yüklenemedi: ' + t.src.split('/').pop()); else if(t && t !== window && t.tagName) return; else __hata((e.message || 'hata') + '\n' + ((e.filename || '').split('/').pop()) + ':' + e.lineno + ':' + e.colno); }, true);
 window.addEventListener('unhandledrejection', function(e){ __hata('söz: ' + (e.reason && e.reason.message || e.reason)); });
 </script>
@@ -693,7 +694,8 @@ function basla(d){
   else seviyeBaslat();
 }
 window.claude?.hot?.snapshot?.(() => S);
-function acilis(d){ try{ basla(d); const y = $('yukleme'); if(y && !y.classList.contains('hata')){ __ilerle(5.44); setTimeout(() => { y.classList.add('git'); setTimeout(() => y.remove(), 450); }, 250); } } catch(e){ __hata((e && e.message) + '\n' + String(e && e.stack || '').split('\n').slice(0,4).join('\n')); } }
+function acilis(d){ try{ basla(d); const y = $('yukleme'); if(y && !y.classList.contains('hata')){ const kalan = Math.max(300, 3000 - (Date.now() - __yukBas)), c = $('yukCubuk');   // açılış ekranı en az 3 saniye görünür
+      c.style.transition = 'width ' + kalan + 'ms linear'; c.style.width = '100%'; setTimeout(() => { y.classList.add('git'); setTimeout(() => y.remove(), 450); }, kalan); } } catch(e){ __hata((e && e.message) + '\n' + String(e && e.stack || '').split('\n').slice(0,4).join('\n')); } }
 window.claude?.hot?.ready ? window.claude.hot.ready(acilis) : acilis(window.claude?.hot?.data ?? {});
 </script>
 </body>
