@@ -153,7 +153,7 @@ body.bitti .ogret,body.bitti .tir{visibility:hidden}
 <script>
 // Açılışta bir şey ters giderse ekran boş kalmasın: hatanın kendisi yazılır.
 window.__hata = function(m){ var y = document.getElementById('yukleme'); if(!y) return; y.style.pointerEvents = 'auto'; y.style.top = '30%'; y.style.font = '600 14px/1.45 system-ui,sans-serif'; y.textContent = 'Oyun açılamadı. Bu yazının ekran görüntüsünü gönder:\n' + m; y.style.whiteSpace = 'pre-wrap'; };
-window.addEventListener('error', function(e){ var t = e.target; if(t && t.tagName === 'SCRIPT') __hata('Dosya yüklenemedi: ' + t.src.split('/').pop()); else __hata((e.message || 'hata') + '\n' + ((e.filename || '').split('/').pop()) + ':' + e.lineno + ':' + e.colno); }, true);
+window.addEventListener('error', function(e){ var t = e.target; if(t && t.tagName === 'SCRIPT') __hata('Dosya yüklenemedi: ' + t.src.split('/').pop()); else if(t && t !== window && t.tagName) return; else __hata((e.message || 'hata') + '\n' + ((e.filename || '').split('/').pop()) + ':' + e.lineno + ':' + e.colno); }, true);
 window.addEventListener('unhandledrejection', function(e){ __hata('söz: ' + (e.reason && e.reason.message || e.reason)); });
 </script>
 <script src="three.min.js"></script>
@@ -647,8 +647,8 @@ function basla(d){
   else seviyeBaslat();
 }
 window.claude?.hot?.snapshot?.(() => S);
-function ac(d){ try{ basla(d); const y = $('yukleme'); if(y && !y.style.whiteSpace) y.remove(); } catch(e){ __hata((e && e.message) + '\n' + String(e && e.stack || '').split('\n').slice(0,4).join('\n')); } }
-window.claude?.hot?.ready ? window.claude.hot.ready(ac) : ac(window.claude?.hot?.data ?? {});
+function acilis(d){ try{ basla(d); const y = $('yukleme'); if(y && !y.style.whiteSpace) y.remove(); } catch(e){ __hata((e && e.message) + '\n' + String(e && e.stack || '').split('\n').slice(0,4).join('\n')); } }
+window.claude?.hot?.ready ? window.claude.hot.ready(acilis) : acilis(window.claude?.hot?.data ?? {});
 </script>
 </body>
 </html>
