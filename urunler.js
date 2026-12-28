@@ -212,23 +212,17 @@
     return g;
   }
   let _soru;
+  // Kese kâğıdı: tombul, yumuşak köşeli kraft torba; ağzı kalın bir kıvrımla kapalı, üstünde soru işaretli krem etiket
   function kese(k) {
-    const g = new T.Group(), W = 0.34, Hb = 0.4;
-    // kat çizgileri: kâğıt üç yerinden keskin kırılmış (her kopyada başka açıda)
-    const cizgi = [[0.7 + h3(k, 1, 1) * 0.6, -0.25 + h3(k, 2, 1) * 0.3], [-0.5 - h3(k, 3, 1) * 0.6, 0.15 + h3(k, 4, 1) * 0.3], [0.1 + h3(k, 5, 1) * 0.3, 0.55]];
-    const kat = (x, y) => { let t = 0; for (const [e, o] of cizgi) { const m = Math.abs(y - e * x - o) / Math.sqrt(1 + e * e); t += Math.max(0, 1 - m / 0.07); } return Math.min(1, t); };
-    const geo = yuzey((u, v, p) => {
-      // gövde: şişkin düz torba; kenarlara doğru incelir, ağız tarafı (y+) yassılaşır
-      const x = (u - 0.5) * 2, y = (v - 0.5) * 2, kx = 1 - Math.pow(Math.abs(x), 4), ky = 1 - Math.pow(Math.abs(y), 3.5);
-      const sis = 0.23 * kx * ky * (0.7 + 0.3 * (1 - (y + 1) / 2)) * (1 + 0.1 * gurultu(x * 1.6 + k, y * 1.6, k));
-      p.set(x * W, y * Hb, sis - 0.022 * kat(x, y) * kx * ky + 0.012);
-    }, 50, 56, (u, v, p, c) => { const x = (u - 0.5) * 2, y = (v - 0.5) * 2; c.setHex(0xa9824f).lerp(new T.Color(0x7f6038), kat(x, y) * 0.55).lerp(new T.Color(0x8a6a3e), yumusak(0.8, 1, Math.max(Math.abs(x), Math.abs(y))) * 0.6); });
-    const km = duz({ vertexColors: true, roughness: 0.93, bumpMap: puruz(), bumpScale: 0.003, side: T.DoubleSide });
-    g.add(ag(geo, km));
-    // kıvrılmış ağız: iki kat, hafif eğik rulo
-    const rulo = ag(new T.CylinderGeometry(0.06, 0.06, W * 2 + 0.02, 12, 1), duz({ color: 0x94703f, roughness: 0.93 })); rulo.rotation.z = Math.PI / 2 + (h3(k, 3, 3) - 0.5) * 0.1; rulo.scale.set(1, 1, 0.55); rulo.position.set(0, Hb - 0.07, 0.075); g.add(rulo);
-    _soru = _soru || (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.font = '900 112px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#3d2710'; x.fillText('?', 64, 70); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; })();
-    const soru = new T.Mesh(new T.PlaneGeometry(0.36, 0.36), new T.MeshStandardMaterial({ map: _soru, transparent: true, roughness: 0.9, depthWrite: false })); soru.position.set(0, -0.08, 0.26); soru.receiveShadow = true; g.add(soru);
+    const g = new T.Group(), don = new T.Group(), W = 0.33, Hb = 0.36, D = 0.19;
+    const geo = new T.SphereGeometry(1, 44, 30), p = geo.attributes.position, us = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); p.setXYZ(i, us(x, 0.5) * W, us(y, 0.5) * Hb, z * D * (1 - 0.18 * y) + D); }   // yastık biçimi; ağız tarafı biraz daha yassı
+    geo.computeVertexNormals(); boya(geo, (x, y, z, c) => c.copy(ara(0xa97c45, 0xd3a469, z / (2 * D))));
+    don.add(ag(geo, boyali({ roughness: 0.62, clearcoat: 0.14, clearcoatRoughness: 0.5 })));
+    const kivrim = ag(new T.CapsuleGeometry(0.062, W * 2 - 0.1, 6, 16), kil(0xb08248, { roughness: 0.62, clearcoat: 0.14 })); kivrim.rotation.z = Math.PI / 2; kivrim.scale.z = 0.7; kivrim.position.set(0, Hb - 0.075, D * 1.55); don.add(kivrim);
+    _soru = _soru || (() => { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#fbf3df'; x.beginPath(); x.arc(80, 80, 74, 0, 7); x.fill(); x.lineWidth = 7; x.strokeStyle = '#5a3a1c'; x.stroke(); x.font = '900 112px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#4a2c12'; x.fillText('?', 80, 88); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; })();
+    const soru = new T.Mesh(new T.CircleGeometry(0.17, 32), new T.MeshStandardMaterial({ map: _soru, transparent: true, roughness: 0.6, depthWrite: false })); soru.position.set(0, -0.07, D * 2 + 0.004); soru.rotation.z = (k - 2) * 0.12; don.add(soru);
+    don.rotation.z = (k - 2) * 0.07; g.add(don);
     return g;
   }
 
