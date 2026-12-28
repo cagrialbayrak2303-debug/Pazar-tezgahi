@@ -1,4 +1,4 @@
-// Pazar Tezgâhı - 3B ürün modelleri (hepsi kodla üretilir; hazır dosya yok)
+// Pazar Tezgâhı - 3B ürün modelleri (hepsi kodla üretilir; hazır dosya yok — oyuncak tarzı)
 // Eksenler tezgâh düzlemine göre: x sağ, y yokuş yukarı, z tezgâhtan dışarı (kameraya doğru). Ürün z=0'a oturur.
 (function () {
   const T = THREE, V3 = T.Vector3;
@@ -85,136 +85,132 @@
   const yesil = () => duz({ color: 0x5d9a33, roughness: 0.7, side: T.DoubleSide });
   const golgesiz = m => { m.castShadow = false; return m; };
 
-  /* ---------- modeller ---------- */
-  // Her model "tohum" alır: aynı türün kopyaları birbirinin aynısı olmasın diye birkaç biçim üretilir.
-  const d = new V3();
-  const ton = (c, tohum, guc) => { const h = {}; c.getHSL(h); c.setHSL(h.h + (h3(tohum, 1, 5) - 0.5) * 0.03 * guc, h.s, Math.min(1, Math.max(0, h.l + (h3(tohum, 2, 5) - 0.5) * 0.08 * guc))); return c; };
+  /* ---------- modeller: oyuncak tarzı ---------- */
+  // Bilerek gerçekçi değil: tombul oranlar, pürüzsüz parlak "kil" yüzey, doygun tek renk, iri ve okunaklı ayrıntı.
+  const d = new V3(), C1 = new T.Color(), C2 = new T.Color();
+  const kil = (renk, o) => fizik(Object.assign({ color: renk, roughness: 0.36, clearcoat: 0.55, clearcoatRoughness: 0.2, envMapIntensity: 0.55 }, o));
+  const boyali = o => fizik(Object.assign({ vertexColors: true, roughness: 0.36, clearcoat: 0.55, clearcoatRoughness: 0.2, envMapIntensity: 0.55 }, o));
+  let _yesil, _kahve, _kureGeo, _yaprakGeo;
+  const yesilKil = () => _yesil || (_yesil = kil(0x2f9a2e, { roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35, envMapIntensity: 0.5 }));
+  const kahveKil = () => _kahve || (_kahve = kil(0x7a4a22, { roughness: 0.6, clearcoat: 0.2 }));
+  const kureGeo = () => _kureGeo || (_kureGeo = new T.SphereGeometry(1, 28, 20));
+  // sivri uçlu kalın yaprak: tabanı (0,0)'da, +x'e uzanır
+  const yaprakGeo = () => { if (_yaprakGeo) return _yaprakGeo; const g = new T.SphereGeometry(1, 20, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), t = (x + 1) / 2; p.setY(i, p.getY(i) * (1 - 0.62 * t * t)); p.setX(i, x + 1); } g.computeVertexNormals(); return (_yaprakGeo = g); };
+  function kure(rx, ry, rz, mat) { const m = ag(kureGeo(), mat); m.scale.set(rx, ry, rz); return m; }
+  function yaprak(boy, en, mat) { const m = ag(yaprakGeo(), mat || yesilKil()); m.scale.set(boy / 2, en / 2, 0.028); return m; }
+  function boya(geo, f) { const p = geo.attributes.position, c = new Float32Array(p.count * 3), r = new T.Color(); for (let i = 0; i < p.count; i++) { f(p.getX(i), p.getY(i), p.getZ(i), r); c[i * 3] = r.r; c[i * 3 + 1] = r.g; c[i * 3 + 2] = r.b; } geo.setAttribute('color', new T.BufferAttribute(c, 3)); return geo; }
+  // torna: [yarıçap, boy] noktalarından yumuşak dönel gövde (ekseni yerel y)
+  function torna(nokta, dilim) { const e = new T.SplineCurve(nokta.map(q => new T.Vector2(q[0], q[1]))).getPoints(56); e.forEach(q => { if (q.x < 0) q.x = 0; }); e[0].x = 0; e[e.length - 1].x = 0; return new T.LatheGeometry(e, dilim || 44); }
+  // yatık duran ürün: yerel y ekseni tezgâh düzleminde "aci" yönüne bakar, gövde yerden "yukseklik" kadar kalkar
+  function yatik(g, aci, yukseklik) { const e = new T.Group(); e.rotation.z = aci - Math.PI / 2; e.position.z = yukseklik; g.add(e); return e; }
+  const ara = (a, b, t) => C1.setHex(a).lerp(C2.setHex(b), Math.min(1, Math.max(0, t)));
+
   function domates(k) {
-    const g = new T.Group(), R = 0.4, kayik = 0.02 + h3(k, 4, 4) * 0.025;
-    const geo = yuzey((u, v, p) => {
-      kureYon(u, v, d); const t = v * Math.PI, f = u * Math.PI * 2;
-      // tepede beş hafif dilim çöküntüsü, sap çukuru; gövde basık
-      const dilim = 1 - kayik * (0.5 + 0.5 * Math.cos(5 * f + k)) * Math.exp(-Math.pow(t / 1.0, 2));
-      const r = R * dilim * (1 - 0.16 * Math.exp(-Math.pow(t / 0.3, 2))) * (1 + 0.02 * gurultu(d.x * 2 + k, d.y * 2, d.z * 2));
-      p.set(d.x * r, d.y * r, d.z * r * 0.83 + 0.332);
-    }, 56, 36, (u, v, p, c) => { const n = gurultu(p.x * 4 + k, p.y * 4, p.z * 4); c.setHex(0xc41d0e).lerp(new T.Color(0xd9461a), yumusak(0.2, 0.9, n) * 0.5 * (1 - v)); const h = {}; c.getHSL(h); c.setHSL(h.h, h.s, h.l * (0.94 + h3(k, 2, 5) * 0.12)); });
-    g.add(ag(geo, fizik({ vertexColors: true, roughness: 0.4, clearcoat: 0.14, clearcoatRoughness: 0.35 })));
-    const ym = duz({ color: 0x3f7a2a, roughness: 0.75, side: T.DoubleSide });
-    for (let i = 0; i < 5; i++) {
-      const boy = 0.2 + h3(k, i, 3) * 0.08;
-      const yaprak = yaprakAg(yuzey((u, v, p) => { const w = (0.012 + Math.sin(v * Math.PI) * 0.032) * (1 - v * 0.75); p.set(0.01 + v * boy, (u - 0.5) * 2 * w, 0.025 * Math.sin(u * Math.PI) - v * v * 0.1 + 0.035 * Math.sin(v * 4)); }, 6, 12), ym);
-      yaprak.rotation.z = i * 1.2566 + 0.3 + h3(k, i, 8) * 0.4; yaprak.position.z = 0.6; g.add(yaprak);
+    const g = new T.Group(), R = 0.41, H = 0.8;
+    const zAt = ro => { const t = Math.asin(Math.pow(Math.min(1, ro / R), 1 / 0.82)); return Math.cos(t) * R * H * (1 - 0.1 * Math.exp(-Math.pow(t / 0.38, 2))) + R * H; };
+    const geo = new T.SphereGeometry(1, 56, 36), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {          // küre kutbu +y'de gelir: +z'ye çevrilip omuzları dolgun, tepesi hafif çukur gövdeye dönüştürülür
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = Math.acos(Math.max(-1, Math.min(1, y))), s0 = Math.sin(t), s = Math.pow(s0, 0.82), q = s0 > 1e-5 ? s / s0 : 0;
+      p.setXYZ(i, x * q * R, -z * q * R, y * R * H * (1 - 0.1 * Math.exp(-Math.pow(t / 0.38, 2))) + R * H);
     }
-    const sap = ag(new T.CylinderGeometry(0.016, 0.026, 0.13, 8), duz({ color: 0x4f6f2a, roughness: 0.85 })); sap.rotation.x = Math.PI / 2 - 0.25; sap.position.set(0, 0.015, 0.655); g.add(sap);
+    geo.computeVertexNormals(); boya(geo, (x, y, z, c) => c.copy(ara(0x9a100a, 0xe02a1c, Math.pow(z / (2 * R * H), 0.7))));
+    g.add(ag(geo, boyali({ roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.18 })));
+    const ro = 0.15, egim = Math.atan2(zAt(ro - 0.06) - zAt(ro + 0.06), 0.12), bas = 0.3 + k * 0.45;
+    for (let i = 0; i < 5; i++) { const kol = new T.Group(), y = yaprak(0.27, 0.125); y.scale.z = 0.03; y.rotation.y = egim; y.position.set(ro - 0.13, 0, zAt(ro - 0.02) + 0.02); kol.add(y); kol.rotation.z = bas + i / 5 * Math.PI * 2; g.add(kol); }
+    const gobek = kure(0.075, 0.075, 0.04, yesilKil()); gobek.position.z = zAt(0) + 0.014; g.add(gobek);
+    const sap = ag(new T.CapsuleGeometry(0.034, 0.07, 6, 14), yesilKil()); sap.rotation.x = Math.PI / 2 - 0.28; sap.position.set(0, 0.014, zAt(0) + 0.078); g.add(sap);
     return g;
   }
   function limon(k) {
-    const g = new T.Group(), R = 0.3;
-    const geo = yuzey((u, v, p) => {
-      const t = v * Math.PI, f = u * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), uc = Math.pow(Math.abs(c), 9);
-      const n = 1 + 0.03 * gurultu(c * 3 + k, s * Math.cos(f) * 3, s * Math.sin(f) * 3);
-      p.set(R * (1.3 * c + 0.2 * Math.sign(c) * uc), R * s * Math.cos(f) * n, R * s * Math.sin(f) * n + R);
-    }, 48, 36, (u, v, p, c) => { const uc = Math.pow(Math.abs(Math.cos(v * Math.PI)), 6), n = gurultu(p.x * 5 + k, p.y * 5, p.z * 5); ton(c.setHex(0xf3c416).lerp(new T.Color(0xb9bd2c), Math.min(1, uc * 0.7 + yumusak(0.5, 0.9, n) * 0.3)), k, 1); });
-    const m = ag(geo, fizik({ vertexColors: true, roughness: 0.46, clearcoat: 0.2, clearcoatRoughness: 0.45, bumpMap: gozenek(), bumpScale: 0.007 }));
-    m.rotation.z = 0.5; g.add(m); return g;
+    const g = new T.Group(), e = yatik(g, 0.12 + (k - 2) * 0.28, 0.27);
+    const geo = torna([[0, -0.4], [0.045, -0.385], [0.07, -0.33], [0.2, -0.22], [0.275, 0], [0.2, 0.22], [0.07, 0.33], [0.045, 0.385], [0, 0.4]]);
+    boya(geo, (x, y, z, c) => c.copy(ara(0xffd426, 0xe2ae00, Math.pow(Math.abs(y) / 0.4, 2.2))));
+    e.add(ag(geo, boyali()));
+    const uc = kure(0.03, 0.022, 0.03, yesilKil()); uc.position.y = 0.4; e.add(uc);
+    return g;
   }
   function patlican(k) {
-    const g = new T.Group(), L = 0.84, ic = new T.Group(), egri = 0.03 + h3(k, 2, 2) * 0.05;
-    const r = profil([[0, 0], [0.04, 0.115], [0.15, 0.205], [0.32, 0.245], [0.5, 0.238], [0.68, 0.19], [0.82, 0.14], [0.93, 0.115], [1, 0.1]]);
-    const geo = yuzey((u, v, p) => { const f = u * Math.PI * 2, a = r(v); p.set(a * Math.cos(f) + egri * Math.sin(Math.PI * v), v * L - L / 2, a * Math.sin(f)); }, 40, 44);
-    ic.add(ag(geo, fizik({ color: 0x2c0f3d, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 })));
-    const kr = profil([[0, 0.135], [0.35, 0.125], [0.7, 0.07], [1, 0.035]]);
-    ic.add(ag(yuzey((u, v, p) => { const f = u * Math.PI * 2, a = kr(v) * (1 + 0.22 * Math.cos(5 * f) * (1 - v)); p.set(a * Math.cos(f), L / 2 - 0.11 + v * 0.16, a * Math.sin(f)); }, 30, 8), duz({ color: 0x4f7d2f, roughness: 0.8 })));
-    const sap = ag(new T.CylinderGeometry(0.03, 0.038, 0.13, 8), duz({ color: 0x5d7a35, roughness: 0.85 })); sap.position.set(0.012, L / 2 + 0.1, 0); sap.rotation.z = -0.2; ic.add(sap);
-    ic.rotation.z = -0.6; ic.position.z = 0.245; g.add(ic); return g;
+    const g = new T.Group(), e = yatik(g, 0.55 + (k - 2) * 0.2, 0.26);
+    const geo = torna([[0, -0.37], [0.15, -0.345], [0.245, -0.22], [0.26, -0.06], [0.2, 0.1], [0.135, 0.23], [0.11, 0.3], [0, 0.31]]);
+    boya(geo, (x, y, z, c) => c.copy(ara(0x3a1763, 0x6a34a0, (y + 0.37) / 0.6)));
+    e.add(ag(geo, boyali({ roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.14 })));
+    const kep = kure(0.135, 0.07, 0.135, yesilKil()); kep.position.y = 0.3; e.add(kep);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.6, y = kure(0.05, 0.1, 0.03, yesilKil()); y.position.set(Math.cos(a) * 0.115, 0.235, Math.sin(a) * 0.115); y.rotation.y = -a + Math.PI / 2; y.rotation.order = 'YXZ'; y.rotation.x = 0.28; e.add(y); }
+    const sap = ag(new T.CapsuleGeometry(0.04, 0.1, 6, 14), yesilKil()); sap.position.set(0.02, 0.41, 0.01); sap.rotation.z = -0.25; e.add(sap);
+    return g;
   }
-  // Brokoli: gövdeden dallanan onlarca küçük çiçek başı, her biri tanecikli
-  let _tanecik;
   function brokoli(k) {
-    const g = new T.Group();
-    _tanecik = _tanecik || doku(128, (x, n) => { x.fillStyle = '#707070'; x.fillRect(0, 0, n, n); for (let i = 0; i < 900; i++) { const r = 1.6 + h3(i, 1, 2) * 2; const gr = x.createRadialGradient(h3(i, 2, 3) * n, h3(i, 3, 4) * n, 0, h3(i, 2, 3) * n, h3(i, 3, 4) * n, r); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, n, n); } }, 3);
-    const cm = duz({ vertexColors: true, roughness: 0.95, bumpMap: _tanecik, bumpScale: 0.02 });
-    const kure = yuzey((u, v, p) => { kureYon(u, v, d); p.copy(d).multiplyScalar(1 + 0.07 * gurultu(d.x * 6 + k, d.y * 6, d.z * 6)); }, 14, 10,
-      (u, v, p, c) => { c.setHex(0x1f5a1c).lerp(new T.Color(0x3f8a2c), yumusak(-0.3, 0.9, p.z) * 0.8); });
-    const N = 34, mrk = new V3(0, 0.08, 0.26);
-    for (let i = 0; i < N; i++) {
-      const z = 1 - (i + 0.5) / N * 0.92, rr = Math.sqrt(1 - z * z), f = i * 2.399963 + k;
-      const m = ag(kure, cm), s = 0.085 + h3(i, 4, k) * 0.03;
-      m.scale.setScalar(s); m.position.set(mrk.x + rr * Math.cos(f) * 0.25, mrk.y + rr * Math.sin(f) * 0.25, mrk.z + z * 0.21); m.rotation.set(-rr * Math.sin(f) * 0.9, rr * Math.cos(f) * 0.9, 0); g.add(m);
-    }
-    const sr = profil([[0, 0.075], [0.5, 0.08], [0.85, 0.12], [1, 0.19]]);
-    const sap = ag(yuzey((u, v, p) => { const f = u * Math.PI * 2, a = sr(v) * (1 + 0.06 * Math.cos(4 * f)); p.set(a * Math.cos(f), a * Math.sin(f), v * 0.34); }, 20, 10, (u, v, p, c) => c.setHex(0x8fb055).lerp(new T.Color(0x5f8f3a), v)), duz({ vertexColors: true, roughness: 0.85 }));
-    sap.position.set(0, -0.3, 0.14); sap.rotation.x = -1.15; g.add(sap);
+    const g = new T.Group(), a0 = k * 0.7;
+    const sapM = kil(0x9fd06a, { roughness: 0.5, clearcoat: 0.3 }), k1 = kil(0x35a23a, { roughness: 0.5, clearcoat: 0.28 }), k2 = kil(0x2b8a33, { roughness: 0.5, clearcoat: 0.28 });
+    const sap = ag(new T.CapsuleGeometry(0.1, 0.24, 6, 16), sapM); sap.position.set(0.02, -0.28, 0.13); sap.rotation.z = 0.08; sap.rotation.x = -0.2; g.add(sap);
+    const orta = kure(0.2, 0.2, 0.19, k1); orta.position.set(0, 0.06, 0.32); g.add(orta);
+    for (let i = 0; i < 6; i++) { const a = a0 + i / 6 * Math.PI * 2, r = 0.15 + (i % 2) * 0.012, m = kure(r, r, r * 0.95, i % 2 ? k2 : k1); m.position.set(Math.cos(a) * 0.21, 0.06 + Math.sin(a) * 0.2, 0.22); g.add(m); }
+    for (let i = 0; i < 3; i++) { const a = a0 + 0.5 + i / 3 * Math.PI * 2, m = kure(0.1, 0.1, 0.095, i === 1 ? k1 : k2); m.position.set(Math.cos(a) * 0.12, 0.06 + Math.sin(a) * 0.12, 0.44); g.add(m); }
     return g;
   }
   function havuc(k) {
-    const g = new T.Group(), L = 0.92, ic = new T.Group();
-    const r = profil([[0, 0.014], [0.04, 0.05], [0.3, 0.105], [0.65, 0.15], [0.88, 0.172], [0.96, 0.15], [1, 0.08]]);
-    const geo = yuzey((u, v, p) => { const f = u * Math.PI * 2, bogum = Math.pow(Math.max(0, Math.sin(v * 42 + k)), 12), a = r(v) * (1 - 0.035 * bogum) * (1 + 0.02 * gurultu(v * 9 + k, f, 1)); p.set(a * Math.cos(f) + 0.02 * Math.sin(v * 3 + k), v * L - L / 2, a * Math.sin(f)); }, 30, 60,
-      (u, v, p, c) => { const bogum = Math.pow(Math.max(0, Math.sin(v * 42 + k)), 12); ton(c.setHex(0xe8741c).lerp(new T.Color(0xb9530f), bogum * 0.55), k, 1); });
-    ic.add(ag(geo, duz({ vertexColors: true, roughness: 0.62 })));
-    const ym = duz({ color: 0x3f7f2c, roughness: 0.8, side: T.DoubleSide });
-    for (let i = 0; i < 7; i++) {
-      const boy = 0.2 + h3(k, i, 6) * 0.08;
-      const yap = yaprakAg(yuzey((u, v, p) => { const w = 0.012 + 0.03 * Math.sin(v * Math.PI) * (0.6 + 0.4 * Math.abs(Math.sin(v * 16))); p.set((u - 0.5) * 2 * w, v * boy, 0.03 * Math.sin(v * 2.4) + 0.012 * Math.abs(u - 0.5)); }, 4, 14), ym);
-      yap.position.y = L / 2 - 0.03; yap.rotation.z = (i - 3) * 0.24; yap.rotation.y = i * 1.3; ic.add(yap);
-    }
-    ic.rotation.z = 0.68; ic.position.set(-0.06, -0.07, 0.175); g.add(ic); return g;
+    const g = new T.Group(), e = yatik(g, 2.15 + (k - 2) * 0.2, 0.165), R = y => 0.06 + (y + 0.33) / 0.57 * 0.1;
+    const geo = torna([[0, -0.41], [0.035, -0.4], [0.06, -0.33], [0.14, 0.08], [0.162, 0.22], [0.13, 0.29], [0, 0.3]]);
+    boya(geo, (x, y, z, c) => c.copy(ara(0xff8a24, 0xf26a12, (y + 0.41) / 0.71)));
+    e.add(ag(geo, boyali()));
+    const cizgi = kil(0xc9500a, { roughness: 0.5, clearcoat: 0.2 });
+    [[-0.14, 0.02], [0.0, -0.03], [0.13, 0.03]].forEach(([y, x]) => { const m = golgesiz(kure(0.045, 0.009, 0.012, cizgi)); m.position.set(x, y, R(y) - 0.004); e.add(m); });
+    for (let i = -1; i <= 1; i++) { const y = yaprak(0.2 - Math.abs(i) * 0.03, 0.085); y.rotation.z = Math.PI / 2 - i * 0.5; y.position.set(i * 0.02, 0.27, 0.03); e.add(y); }
+    return g;
   }
   function sarimsak(k) {
-    const g = new T.Group(), ic = new T.Group(), H = 0.74;
-    const r = profil([[0, 0], [0.04, 0.12], [0.14, 0.26], [0.3, 0.33], [0.46, 0.3], [0.6, 0.19], [0.7, 0.09], [0.8, 0.05], [0.93, 0.04], [1, 0.03]]);
-    // dişler: gövdede altı belirgin dilim, aralarında oluk
-    const dis = (f, v) => { const govde = yumusak(0.04, 0.22, v) * (1 - yumusak(0.48, 0.66, v)); return 1 - 0.13 * govde * Math.pow(Math.abs(Math.sin(3 * f + k)), 0.35) + 0.09 * govde; };
-    const geo = yuzey((u, v, p) => { const f = u * Math.PI * 2, a = r(v) * dis(f, v); p.set(a * Math.cos(f), v * H - H / 2, a * Math.sin(f)); }, 72, 40,
-      (u, v, p, c) => { const f = u * Math.PI * 2, oluk = (1 - Math.pow(Math.abs(Math.sin(3 * f + k)), 0.35)) * yumusak(0.04, 0.22, v) * (1 - yumusak(0.48, 0.66, v)), cizgi = 0.5 + 0.5 * Math.sin(f * 40);
-        c.setHex(0xe9e2d3).lerp(new T.Color(0x9a7f98), Math.min(1, oluk * 1.6)).lerp(new T.Color(0xcfc6b2), cizgi * 0.22).lerp(new T.Color(0xb39f79), yumusak(0.68, 1, v) * 0.8); });
-    ic.add(ag(geo, fizik({ vertexColors: true, roughness: 0.6, sheen: 0.5, sheenColor: new T.Color(0xffffff), sheenRoughness: 0.5 })));
-    const kok = ag(new T.CylinderGeometry(0.07, 0.04, 0.03, 10), duz({ color: 0x8a7552, roughness: 1 })); kok.position.y = -H / 2 - 0.005; ic.add(kok);
-    ic.rotation.z = -0.5; ic.position.set(0.02, -0.04, 0.33); g.add(ic); return g;
+    const g = new T.Group(), govde = new T.Group();
+    const geo = torna([[0, 0], [0.19, 0.015], [0.3, 0.13], [0.3, 0.25], [0.2, 0.39], [0.085, 0.49], [0.05, 0.58], [0.045, 0.645], [0, 0.655]], 48), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = Math.atan2(z, x), w = 1 + 0.055 * Math.cos(6 * f) * Math.sin(Math.min(1, y / 0.45) * Math.PI); p.setX(i, x * w); p.setZ(i, z * w); }
+    geo.computeVertexNormals();
+    boya(geo, (x, y, z, c) => { const f = Math.atan2(z, x); c.copy(ara(0xf7f1e6, 0xd8c3e2, (0.5 - 0.5 * Math.cos(6 * f)) * 0.55 * Math.sin(Math.min(1, y / 0.45) * Math.PI))); if (y > 0.5) c.lerp(C2.setHex(0xc7a070), Math.min(1, (y - 0.5) / 0.1)); });
+    govde.add(ag(geo, boyali({ roughness: 0.42, clearcoat: 0.4 })));
+    const kok = kure(0.07, 0.025, 0.07, kil(0xb9925e, { roughness: 0.7, clearcoat: 0.1 })); kok.position.y = 0.005; govde.add(kok);
+    govde.rotation.x = Math.PI / 2 - 0.78; govde.rotation.order = 'ZXY'; govde.rotation.z = (k - 2) * 0.35; govde.position.set(0, -0.17, 0.2); g.add(govde);
+    return g;
   }
-  // Yaban mersini: küçük karton kâsede bir avuç tane
   function mersin(k) {
-    const g = new T.Group(), R = 0.092;
-    const km = duz({ color: 0x5f7f58, roughness: 0.95, bumpMap: puruz(), bumpScale: 0.004 }), K = 0.33, Y = 0.2, kal = 0.03;
-    const kutu = (w, h, dz, x, y, z) => { const m = ag(new T.BoxGeometry(w, h, dz), km); m.position.set(x, y, z); g.add(m); };
-    kutu(K * 2, K * 2, kal, 0, 0, kal / 2);
-    kutu(kal, K * 2, Y, -K + kal / 2, 0, Y / 2); kutu(kal, K * 2, Y, K - kal / 2, 0, Y / 2); kutu(K * 2, kal, Y, 0, -K + kal / 2, Y / 2); kutu(K * 2, kal, Y, 0, K - kal / 2, Y / 2);
-    const geo = yuzey((u, v, p) => { kureYon(u, v, d); p.copy(d).multiplyScalar(R * (1 - 0.12 * Math.exp(-Math.pow(v * Math.PI / 0.32, 2)))); }, 18, 12);
-    const m = fizik({ color: 0x2c3f8c, roughness: 0.5, sheen: 1, sheenColor: new T.Color(0xaebcff), sheenRoughness: 0.35 });
-    const tac = new T.TorusGeometry(0.026, 0.011, 5, 5), tm = duz({ color: 0x18214a, roughness: 0.7 });
-    const yer = [];
-    for (let iy = 0; iy < 3; iy++) for (let ix = 0; ix < 3; ix++) yer.push([(ix - 1) * 0.185 + (h3(ix, iy, k) - 0.5) * 0.04, (iy - 1) * 0.185 + (h3(iy, ix, k + 1) - 0.5) * 0.04, 0.12]);
-    for (let i = 0; i < 4; i++) yer.push([((i % 2) - 0.5) * 0.19, (((i / 2) | 0) - 0.5) * 0.19, 0.25]);
-    yer.push([0.01, -0.01, 0.37]);
-    yer.forEach((q, i) => { const b = new T.Group(); b.add(ag(geo, m)); const t = ag(tac, tm); t.position.z = R * 0.9; b.add(t); b.position.set(q[0], q[1], q[2]); b.rotation.set((h3(i, k, 1) - 0.5) * 2.4, (h3(i, k, 2) - 0.5) * 2.4, 0); b.scale.setScalar(0.92 + h3(i, k, 3) * 0.2); g.add(b); });
+    const g = new T.Group(), mavi = kil(0x3d50c6, { roughness: 0.42, clearcoat: 0.45 }), koyu = kil(0x1f2766, { roughness: 0.6, clearcoat: 0.15 });
+    const a0 = k * 0.9, yer = [[Math.cos(a0) * 0.2, Math.sin(a0) * 0.2, 0.175, 0.175], [Math.cos(a0 + 2.09) * 0.2, Math.sin(a0 + 2.09) * 0.2, 0.175, 0.175], [Math.cos(a0 + 4.19) * 0.2, Math.sin(a0 + 4.19) * 0.2, 0.175, 0.175], [0, 0, 0.44, 0.165]];
+    const yp = yaprak(0.24, 0.12); yp.position.set(Math.cos(a0 + 1.05) * 0.24, Math.sin(a0 + 1.05) * 0.24, 0.03); yp.rotation.z = a0 + 1.05; g.add(yp);
+    yer.forEach(([x, y, z, r], i) => {
+      const m = kure(r, r, r, mavi); m.position.set(x, y, z); g.add(m);
+      const yon = d.set(i < 3 ? x * 1.4 : 0.15, i < 3 ? y * 1.4 - 0.1 : -0.25, 1).normalize().clone(), tac = new T.Group();
+      const halka = golgesiz(ag(new T.TorusGeometry(r * 0.3, r * 0.1, 8, 20), koyu)); tac.add(halka);
+      const ic = golgesiz(kure(r * 0.26, r * 0.26, r * 0.06, koyu)); ic.position.z = -r * 0.03; tac.add(ic);
+      tac.position.set(x, y, z).addScaledVector(yon, r * 0.965); tac.quaternion.setFromUnitVectors(new V3(0, 0, 1), yon); g.add(tac);
+    });
     return g;
   }
   function patates(k) {
-    const g = new T.Group(), R = 0.3;
-    const geo = yuzey((u, v, p) => { kureYon(u, v, d); const goz = Math.pow(Math.max(0, gurultu(d.x * 5 + k, d.y * 5, d.z * 5)), 4);
-      const r = R * (1 + 0.12 * gurultu(d.x * 1.7 + 3 + k, d.y * 1.7, d.z * 1.7) + 0.03 * gurultu(d.x * 6, d.y * 6 + k, d.z * 6) - 0.06 * goz); p.set(d.x * r * 1.32, d.y * r, d.z * r * 0.82 + 0.25); }, 44, 30,
-      (u, v, p, c) => { kureYon(u, v, d); const n = gurultu(d.x * 8 + k, d.y * 8, d.z * 8), goz = Math.pow(Math.max(0, gurultu(d.x * 5 + k, d.y * 5, d.z * 5)), 4); ton(c.setHex(0x9c7545).lerp(new T.Color(0x5f4424), Math.min(1, yumusak(0.4, 0.8, n) * 0.7 + goz * 3)), k, 1.2); });
-    const m = ag(geo, duz({ vertexColors: true, roughness: 0.95, bumpMap: puruz(), bumpScale: 0.014 })); m.rotation.z = 0.4; g.add(m); return g;
+    const g = new T.Group(), geo = new T.SphereGeometry(1, 40, 28), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), w = 1 + 0.13 * gurultu(x * 1.3 + k * 3, y * 1.3, z * 1.3) + 0.06 * x * y; p.setXYZ(i, x * 0.37 * w, y * 0.27 * w, z * 0.24 * w); }
+    geo.computeVertexNormals(); boya(geo, (x, y, z, c) => c.copy(ara(0xb07f43, 0xd9aa68, (z + 0.24) / 0.48)));
+    const m = ag(geo, boyali({ roughness: 0.6, clearcoat: 0.14, clearcoatRoughness: 0.5 })); g.add(m);
+    const goz = kil(0x7c4f24, { roughness: 0.7, clearcoat: 0.05 });
+    [[-0.17, 0.05], [0.04, -0.09], [0.19, 0.07], [-0.02, 0.12]].forEach(([x, y], i) => { const r = 0.024 + (i % 2) * 0.008, b = golgesiz(kure(r, r * 0.8, 0.012, goz)); b.position.set(x, y, 0.235 * Math.sqrt(Math.max(0.2, 1 - (x / 0.37) ** 2 - (y / 0.27) ** 2))); g.add(b); });
+    g.children.forEach(c => { c.position.z += 0.24; }); const don = new T.Group(); don.rotation.z = 0.2 + k * 0.55; while (g.children.length) don.add(g.children[0]); g.add(don);
+    return g;
   }
   function seftali(k) {
-    const g = new T.Group(), R = 0.37, al = new V3(0.5, 0.35, 0.75).normalize();
-    const geo = yuzey((u, v, p) => { kureYon(u, v, d); const t = v * Math.PI, f = u * Math.PI * 2, df = Math.min(f, Math.PI * 2 - f);
-      const r = R * (1 - 0.07 * Math.exp(-Math.pow(df / 0.2, 2)) * Math.sqrt(Math.sin(t))) * (1 - 0.1 * Math.exp(-Math.pow(t / 0.3, 2))); p.copy(d).multiplyScalar(r); }, 52, 36,
-      (u, v, p, c) => { kureYon(u, v, d); const kz = yumusak(-0.25, 0.65, d.dot(al) + 0.3 * gurultu(d.x * 3 + k, d.y * 3, d.z * 3)); c.setHex(0xffb23e).lerp(new T.Color(0xd3283a), kz); });
-    const m = ag(geo, fizik({ vertexColors: true, roughness: 0.85, sheen: 1, sheenColor: new T.Color(0xffe6d8), sheenRoughness: 0.55 }));
-    m.rotation.set(-0.55, 0.35, 0.4); m.position.z = 0.36; g.add(m); return g;
+    const g = new T.Group(), R = 0.35, don = new T.Group(), geo = new T.SphereGeometry(1, 48, 32), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), yarik = z > -0.2 ? 0.07 * Math.exp(-Math.pow(x / 0.13, 2)) * Math.min(1, (z + 0.2) / 0.4) : 0, w = 1 - yarik - 0.06 * Math.exp(-((x * x + (y - 0.75) ** 2) / 0.06)) * (z > 0 ? 1 : 0); p.setXYZ(i, x * R * w, y * R * w, z * R * 0.92 * w + R * 0.92); }
+    geo.computeVertexNormals(); boya(geo, (x, y, z, c) => c.copy(ara(0xffa63f, 0xe9412f, yumusak(-0.05, 0.3, -x * 0.8 + y * 0.35) * 0.95)));
+    don.add(ag(geo, boyali({ roughness: 0.46, clearcoat: 0.32, clearcoatRoughness: 0.35 })));
+    const sap = ag(new T.CapsuleGeometry(0.026, 0.07, 6, 12), kahveKil()); sap.position.set(0, 0.27, 0.57); sap.rotation.x = 0.9; don.add(sap);
+    const yp = yaprak(0.26, 0.13); yp.position.set(0.02, 0.27, 0.56); yp.rotation.z = 0.5; yp.rotation.y = 0.25; don.add(yp);
+    don.rotation.z = (k - 2) * 0.5; g.add(don);
+    return g;
   }
   function armut(k) {
-    const g = new T.Group(), L = 0.8, ic = new T.Group();
-    const r = profil([[0, 0], [0.03, 0.16], [0.15, 0.27], [0.3, 0.3], [0.47, 0.27], [0.62, 0.18], [0.75, 0.12], [0.88, 0.09], [0.97, 0.05], [1, 0]]);
-    const geo = yuzey((u, v, p) => { const f = u * Math.PI * 2, a = r(v); p.set(a * Math.cos(f) + 0.04 * Math.sin(Math.PI * v), v * L - L / 2, a * Math.sin(f)); }, 44, 44,
-      (u, v, p, c) => { const kz = yumusak(-0.3, 0.8, Math.cos(u * Math.PI * 2 - 1) + 0.4 * gurultu(u * 12 + k, v * 5, 1)); c.setHex(0xa9c440).lerp(new T.Color(0xe0cf4c), kz); });
-    ic.add(ag(geo, fizik({ vertexColors: true, roughness: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.5, bumpMap: benek(), bumpScale: 0.004 })));
-    const sap = ag(new T.CylinderGeometry(0.014, 0.02, 0.15, 6), duz({ color: 0x5a3d22, roughness: 0.9 })); sap.position.set(0.02, L / 2 + 0.06, 0); sap.rotation.z = -0.25; ic.add(sap);
-    ic.rotation.z = 0.55; ic.position.z = 0.3; g.add(ic); return g;
+    const g = new T.Group(), e = yatik(g, 1.15 + (k - 2) * 0.25, 0.265);
+    const geo = torna([[0, -0.37], [0.17, -0.345], [0.265, -0.21], [0.27, -0.06], [0.195, 0.09], [0.125, 0.22], [0.1, 0.29], [0.07, 0.335], [0, 0.345]]);
+    boya(geo, (x, y, z, c) => c.copy(ara(0xa8c62a, 0xdbe05a, (y + 0.37) / 0.7)));
+    e.add(ag(geo, boyali({ roughness: 0.4, clearcoat: 0.45 })));
+    const sap = ag(new T.CapsuleGeometry(0.024, 0.09, 6, 12), kahveKil()); sap.position.set(0.012, 0.4, 0.01); sap.rotation.z = -0.2; e.add(sap);
+    const yp = yaprak(0.2, 0.1); yp.position.set(0.01, 0.36, 0.03); yp.rotation.z = 0.35; e.add(yp);
+    return g;
   }
-  // Kese kâğıdı: yatık duran, ağzı iki kat kıvrılmış, kat izli kraft kese
   let _soru;
   function kese(k) {
     const g = new T.Group(), W = 0.34, Hb = 0.4;

@@ -74,6 +74,8 @@
     gunes = new T.DirectionalLight(0xfff0d8, 3.0); gunes.castShadow = true;
     gunes.shadow.mapSize.set(2048, 2048); gunes.shadow.bias = -0.0004; gunes.shadow.normalBias = 0.02;
     scene.add(gunes); scene.add(gunes.target);
+    // kenar ışığı: arkadan gelen soğuk, gölgesiz ince ışık; ürünlerin kenarını örtüden ayırır
+    const kenar = new T.DirectionalLight(0xbfe6ff, 0.7); kenar.position.set(4, 3.2, -4.5); scene.add(kenar);
 
     kok = new T.Group(); kok.rotation.x = -YATIS; scene.add(kok); kok.updateMatrixWorld(true);
     uW.set(0, 1, 0).transformDirection(kok.matrixWorld); nW.set(0, 0, 1).transformDirection(kok.matrixWorld);
